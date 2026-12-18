@@ -1,4 +1,4 @@
-const HELPER = 'http://127.0.0.1:8765', YT = 'https://www.youtube-nocookie.com';
+const HELPER = location.port === '8765' ? location.origin : 'http://127.0.0.1:8765', YT = 'https://www.youtube-nocookie.com';
 const $ = id => document.getElementById(id);
 let videoId = null, engine = null, helperUp = false, loadSeq = 0;
 let A = null, B = null, loopOn = true, view = [0, 1], drag = null;
@@ -271,6 +271,7 @@ function syncFields() {
   const seg = A != null || B != null;
   $('segLen').textContent = seg ? '⟷ ' + tc(Math.max(0, b - a)) : 'whole video';
   $('share').value = shareUrl();
+  $('dl').textContent = seg ? 'Download segment' : 'Download video';
 }
 function commitField(which) {
   const el = which === 'in' ? $('tIn') : $('tOut'), t = parseT(el.value);
@@ -349,7 +350,7 @@ function shareUrl() {
   const p = new URLSearchParams({ v: videoId });
   if (A != null) p.set('in', +A.toFixed(3));
   if (B != null) p.set('out', +B.toFixed(3));
-  return `${location.origin}${location.pathname}?${p}`;
+  return `https://mixil74.github.io/yt/?${p}`;   // shareable even when running locally
 }
 async function copyLink() { if (!videoId) return; $('copyLink').textContent = await copyText(shareUrl()) ? 'COPIED' : 'FAILED'; setTimeout(() => $('copyLink').textContent = 'COPY', 1200); }
 $('copyLink').onclick = copyLink;
@@ -358,8 +359,30 @@ $('share').onclick = () => $('share').select();
 async function ping() {
   const was = helperUp;
   try { helperUp = (await fetch(HELPER + '/ping', { cache: 'no-store' })).ok; } catch (e) { helperUp = false; }
+  $('dl').hidden = $('q').hidden = !helperUp;
+  $('ytk').hidden = helperUp;
   if (helperUp && !was && engine?.kind === 'frame') load(videoId, now());
 }
+
+// ---------- download (helper only) ----------
+const job = () => ({ id: videoId, start: A, end: B, fmt: $('q').value, exact: true });
+$('dl').onclick = async () => {
+  if (!videoId || !helperUp) return;
+  $('dl').disabled = true; log('starting…');
+  let jid, error;
+  try { ({ job: jid, error } = await (await fetch(HELPER + '/download', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(job()) })).json()); }
+  catch (e) { $('dl').disabled = false; return log('✘ helper unreachable'); }
+  if (error) { $('dl').disabled = false; return log('✘ ' + error); }
+  const poll = setInterval(async () => {
+    const s = await (await fetch(`${HELPER}/status?job=${jid}`, { cache: 'no-store' })).json();
+    $('log').textContent = s.percent ? `downloading ${s.percent.toFixed(0)}%` : (s.log.slice(-1)[0] || '').slice(0, 80);
+    if (s.done) {
+      clearInterval(poll); $('dl').disabled = false;
+      log(s.ok ? '✔ saved to ' + s.dir : '✘ ' + (s.log.slice(-1)[0] || 'failed'));
+      if (s.ok) fetch(HELPER + '/open');
+    }
+  }, 600);
+};
 ping(); setInterval(ping, 5000);
 
 // ---------- boot ----------

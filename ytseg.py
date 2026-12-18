@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local download helper for the yt nocookie viewer.
 
-Run:  python ytseg.py            (saves to ~/Downloads/yt)
+Run:  python ytseg.py            (opens http://127.0.0.1:8765, saves to ~/Downloads/yt)
       python ytseg.py D:\\clips   (saves elsewhere)
 
 Needs yt-dlp and ffmpeg:  pip install -U yt-dlp   +  ffmpeg on PATH
@@ -14,8 +14,11 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
 PORT = 8765
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "Downloads" / "yt"
-ALLOWED_ORIGINS = {"https://mixil74.github.io", "http://localhost:8000", "http://127.0.0.1:8000", "null"}
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+OUT = Path(ARGS[0]) if ARGS else Path.home() / "Downloads" / "yt"
+ALLOWED_ORIGINS = {"https://mixil74.github.io", f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}", "null"}
+HERE = Path(__file__).resolve().parent
+STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"), "/player.js": ("player.js", "text/javascript; charset=utf-8")}
 FORMATS = {
     "best":  ["-f", "bv*+ba/b", "--merge-output-format", "mp4"],  # true max: 4K/8K, VP9/AV1
     **{h: ["-f", f"bv*[height<={h}]+ba/b[height<={h}]", "--merge-output-format", "mp4"] for h in ("2160", "1440", "1080", "720")},
@@ -113,6 +116,14 @@ class H(BaseHTTPRequestHandler):
         if not self.allowed():
             return self.reply(403, {"error": "origin not allowed"})
         u = urlparse(self.path)
+        if u.path in STATIC and (HERE / STATIC[u.path][0]).exists():
+            body = (HERE / STATIC[u.path][0]).read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", STATIC[u.path][1])
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return self.wfile.write(body)
         if u.path == "/ping":
             return self.reply(200, {"ok": True, "dir": str(OUT)})
         if u.path == "/status":
@@ -176,5 +187,11 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     if not shutil.which("ffmpeg"):
         print("warning: ffmpeg not found on PATH – segments and merging need it")
-    print(f"yt helper on http://127.0.0.1:{PORT}  →  saving to {OUT}")
+    if not shutil.which("deno"):
+        print("warning: deno not found – yt-dlp needs a JS runtime for YouTube (install deno)")
+    url = f"http://127.0.0.1:{PORT}/"
+    print(f"yt running at {url}  →  downloads go to {OUT}   (Ctrl+C to stop)")
+    if "--no-browser" not in sys.argv:
+        import webbrowser
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

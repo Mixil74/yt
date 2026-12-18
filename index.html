@@ -188,6 +188,11 @@
     <span class="grow"></span>
     <span id="log"></span>
     <div class="tcfield linkfield"><span class="lbl">Link</span><input id="share" class="tc" readonly spellcheck="false"><button class="set" id="copyLink" title="Copy link">COPY</button></div>
+    <select class="sel" id="q" title="Download quality" hidden>
+      <option value="best">Best (up to 8K)</option><option value="2160">2160p</option><option value="1440">1440p</option>
+      <option value="1080">1080p</option><option value="720">720p</option><option value="audio">Audio (mp3)</option>
+    </select>
+    <button class="btn" id="dl" hidden>Download video</button>
     <a class="btn" id="ytk" href="https://youtubetoolkit.com/" target="_blank" rel="noopener">youtubetoolkit.com ↗</a>
   </div>
 
@@ -196,6 +201,6 @@
   </div>
 </div>
 
-<script src="player.js?v=9"></script>
+<script src="player.js?v=10"></script>
 </body>
 </html>
