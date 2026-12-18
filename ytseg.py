@@ -22,6 +22,31 @@ FORMATS = {
     "audio": ["-x", "--audio-format", "mp3"],
 }
 JOBS = {}
+RESOLVED = {}  # (id, height) -> (time, payload)
+
+
+def resolve(vid, h):
+    """Direct stream URLs for playback in the page (no YouTube player, so no ads)."""
+    import time
+    key = (vid, h)
+    hit = RESOLVED.get(key)
+    if hit and time.time() - hit[0] < 3 * 3600:
+        return hit[1]
+    sort = (f"res:{h}," if h else "res,") + "vcodec:h264,acodec:m4a"
+    out = subprocess.run(ytdlp() + ["-j", "--no-playlist", "-f", "bv*+ba/b", "-S", sort,
+                                     f"https://www.youtube.com/watch?v={vid}"],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+    if out.returncode != 0:
+        raise RuntimeError((out.stderr.strip().splitlines() or ["yt-dlp failed"])[-1])
+    info = json.loads(out.stdout)
+    fmts = info.get("requested_formats") or [info]
+    video = next((f for f in fmts if f.get("vcodec") not in (None, "none")), fmts[0])
+    audio = next((f for f in fmts if f is not video and f.get("acodec") not in (None, "none")), None)
+    payload = {"video": video["url"], "audio": audio["url"] if audio else None,
+               "height": video.get("height"), "fps": video.get("fps"), "vcodec": video.get("vcodec"),
+               "duration": info.get("duration"), "title": info.get("title")}
+    RESOLVED[key] = (time.time(), payload)
+    return payload
 
 
 def ytdlp():
@@ -93,6 +118,16 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/status":
             job = JOBS.get(parse_qs(u.query).get("job", [""])[0])
             return self.reply(200, job) if job else self.reply(404, {"error": "no such job"})
+        if u.path == "/resolve":
+            q = parse_qs(u.query)
+            vid = q.get("id", [""])[0]
+            h = q.get("h", [""])[0]
+            if not re.fullmatch(r"[\w-]{11}", vid) or (h and not h.isdigit()):
+                return self.reply(400, {"error": "bad request"})
+            try:
+                return self.reply(200, resolve(vid, int(h) if h else 0))
+            except Exception as e:
+                return self.reply(502, {"error": str(e)})
         if u.path == "/open":
             if sys.platform == "win32":
                 os.startfile(OUT)
