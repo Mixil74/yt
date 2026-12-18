@@ -40,7 +40,7 @@
     <input id="tOut" class="time" placeholder="Out (2:10 or pasted link)">
     <button id="loop">Loop segment</button>
   </div>
-  <p class="hint dim">Tip: right-click the video → “Copy video URL at current time”, paste it into In or Out.</p>
+  <p class="hint dim">Player opens in this tab; press Back to return here. Tip: right-click the video → “Copy video URL at current time”, paste it into In or Out.</p>
 
   <div class="row">
     <button id="dl" class="primary">Download</button>
@@ -95,13 +95,19 @@ function playerUrl(id, a, b) {
   if (b != null) p.set('end', Math.ceil(b));
   return `https://www.youtube-nocookie.com/embed/${id}?${p}`;
 }
-function open(a, b) {
+function saveState() {
+  const p = new URLSearchParams({ v: videoId });
+  if ($('tIn').value.trim()) p.set('in', $('tIn').value.trim());
+  if ($('tOut').value.trim()) p.set('out', $('tOut').value.trim());
+  history.replaceState(null, '', '?' + p);
+}
+function play(a, b) {
   if (!videoId) return;
-  // separate tab so this page stays usable for in/out + download; reuses the same tab each time
-  window.open(playerUrl(videoId, a, b), 'ytplayer');
+  saveState();                                   // Back returns here with video + in/out intact
+  location.assign(playerUrl(videoId, a, b));     // same tab, top-level = no ads, no popup blocker
 }
 function setVideo(id) {
-  videoId = id; history.replaceState(null, '', '?v=' + id);
+  videoId = id; saveState();
   $('title').textContent = '';
   fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${id}`).then(r => r.json())
     .then(j => { if (j.title && videoId === id) $('title').textContent = j.title; }).catch(() => {});
@@ -114,12 +120,11 @@ $('go').onsubmit = e => {
   if (!id) { $('url').value = ''; $('url').placeholder = 'No YouTube video found in that link'; return; }
   if (id !== videoId) { $('tIn').value = $('tOut').value = ''; }
   setVideo(id);
-  const t = toSec($('url').value); // keep ?t= from the pasted link
-  open(t, null);
+  play(toSec($('url').value), null); // keep ?t= from the pasted link
 };
 $('url').addEventListener('paste', () => setTimeout(() => $('go').requestSubmit(), 0));
-$('loop').onclick = () => open(inT() ?? 0, outT());
-$('tIn').oninput = $('tOut').oninput = update;
+$('loop').onclick = () => play(inT() ?? 0, outT());
+$('tIn').oninput = $('tOut').oninput = () => { update(); if (videoId) saveState(); };
 // show pasted links as plain times
 ['tIn', 'tOut'].forEach(k => $(k).addEventListener('change', () => { const t = toSec($(k).value); if (t != null) $(k).value = fmt(t); update(); }));
 
@@ -165,9 +170,11 @@ $('dl').onclick = async () => {
 };
 
 // boot: ?v=ID, #ID, or #<full youtube url>
-const q = new URLSearchParams(location.search).get('v') || decodeURIComponent(location.hash.slice(1));
-const boot = parseId(q);
+const qs = new URLSearchParams(location.search);
+const boot = parseId(qs.get('v') || decodeURIComponent(location.hash.slice(1)));
+$('tIn').value = qs.get('in') || ''; $('tOut').value = qs.get('out') || '';
 if (boot) { $('url').value = 'https://www.youtube.com/watch?v=' + boot; setVideo(boot); }
+window.addEventListener('pageshow', update); // restore after Back
 </script>
 </body>
 </html>
