@@ -1,6 +1,6 @@
 const HELPER = 'http://127.0.0.1:8765', YT = 'https://www.youtube-nocookie.com';
 const $ = id => document.getElementById(id);
-let videoId = null, engine = null, helperUp = false;
+let videoId = null, engine = null, helperUp = false, loadSeq = 0;
 let A = null, B = null, loopOn = true, view = [0, 1], drag = null;
 const fps = () => +$('fps').value;
 
@@ -78,7 +78,7 @@ function FrameEngine(id, start) {
   function mount(t) {
     iframe?.remove(); base = Math.floor(t);
     iframe = document.createElement('iframe');
-    iframe.allow = 'autoplay; encrypted-media';
+    iframe.allow = 'autoplay *; encrypted-media *';      // '*' so it survives yout-ube's redirect to youtube-nocookie
     iframe.src = `https://www.yout-ube.com/watch?v=${id}&t=${base}`;
     box.prepend(iframe);
     $('poster').hidden = true;
@@ -119,7 +119,9 @@ function FrameEngine(id, start) {
 
 // ---------- loading ----------
 async function load(id, start = 0) {
+  const seq = ++loadSeq;                                   // a newer load cancels this one
   engine?.destroy(); engine = null;
+  document.querySelectorAll('.video iframe').forEach(f => f.remove());
   videoId = id; view = [0, 1];
   $('empty').hidden = true; $('shield').hidden = false;
   save();
@@ -127,6 +129,7 @@ async function load(id, start = 0) {
   fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${id}`).then(r => r.json())
     .then(j => { if (j.title && videoId === id) { $('title').textContent = j.title; document.title = j.title + ' · yt'; } }).catch(() => {});
   await ping();
+  if (seq !== loadSeq) return;
   if (helperUp) {
     setMode('resolving stream…', '');
     try {
@@ -134,9 +137,9 @@ async function load(id, start = 0) {
       const r = await fetch(`${HELPER}/resolve?id=${id}&h=${h}`);
       const info = await r.json();
       if (!r.ok || !info.video) throw new Error(info.error || 'resolve failed');
-      if (videoId !== id) return;
+      if (seq !== loadSeq) return;
       engine = NativeEngine(id, start, info);
-    } catch (err) { log('native playback unavailable: ' + err.message); engine = FrameEngine(id, start); }
+    } catch (err) { if (seq !== loadSeq) return; log('native playback unavailable: ' + err.message); engine = FrameEngine(id, start); }
   } else engine = FrameEngine(id, start);
   setMode(engine.label, engine.kind);
   applyCaps(); fit();
@@ -365,7 +368,7 @@ async function ping() {
   try { helperUp = (await fetch(HELPER + '/ping', { cache: 'no-store' })).ok; } catch (e) { helperUp = false; }
   $('dot').classList.toggle('on', helperUp);
   $('dot').title = helperUp ? 'Helper running: native ad-free playback + downloads' : 'Helper not running (python ytseg.py) — frame playback, Download copies the yt-dlp command';
-  if (helperUp && !was && engine?.kind === 'frame') { const t = now(); load(videoId, t); }   // upgrade when helper appears
+  if (helperUp && !was && engine?.kind === 'frame') { load(videoId, now()); }   // upgrade when helper appears
 }
 ping(); setInterval(ping, 5000);
 
