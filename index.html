@@ -267,7 +267,7 @@ window.addEventListener('message', e => {
 
 // ticker: interpolate playhead between ~4 Hz updates, enforce loop
 let prev = performance.now();
-(function tick(now) {
+function tick(now) {
   const dt = (now - prev) / 1000; prev = now;
   if (st.state === 1 && !drag) st.t += dt * +$('rate').value;
   if (loopOn && st.state === 1 && !drag && frame) {
@@ -277,7 +277,7 @@ let prev = performance.now();
   }
   render();
   requestAnimationFrame(tick);
-})(prev);
+}
 
 // ---------- timeline ----------
 const tl = $('tl');
@@ -505,6 +505,7 @@ syncFields();
 const boot = parseId(qs.get('v') || decodeURIComponent(location.hash.slice(1)));
 if (boot) { $('url').value = 'https://www.youtube.com/watch?v=' + boot; load(boot, A || 0); }
 render();
+requestAnimationFrame(tick);
 </script>
 </body>
 </html>
