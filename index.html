@@ -7,51 +7,46 @@
 <style>
   :root { --bg:#0e0f11; --panel:#17191c; --line:#2a2d32; --fg:#e8e8e8; --dim:#8a8f98; --acc:#ff4d3d; --ok:#4cd07d; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
-  main { max-width:1100px; margin:0 auto; padding:16px; }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  input, button { font:inherit; color:var(--fg); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px 12px; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:32px 16px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  input, button { font:inherit; color:var(--fg); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:9px 12px; }
   input:focus { outline:1px solid var(--acc); }
   button { cursor:pointer; } button:hover { border-color:var(--dim); }
   button.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
-  button.on { border-color:var(--acc); color:var(--acc); }
   #url { flex:1; min-width:240px; }
-  .player { position:relative; aspect-ratio:16/9; background:#000; margin:12px 0; border-radius:8px; overflow:hidden; }
-  .player > div, .player iframe { position:absolute; inset:0; width:100%; height:100%; }
-  .empty { display:grid; place-items:center; color:var(--dim); }
-  .time { width:96px; font-family:ui-monospace,Menlo,Consolas,monospace; text-align:center; }
+  .time { flex:1; min-width:150px; font-family:ui-monospace,Menlo,Consolas,monospace; }
   .dim { color:var(--dim); } .mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; }
-  .spacer { flex:1; }
   .dot { width:9px; height:9px; border-radius:50%; background:#555; display:inline-block; } .dot.on { background:var(--ok); }
-  .bar { height:3px; background:var(--line); border-radius:2px; margin-top:10px; overflow:hidden; }
+  .bar { height:3px; background:var(--line); border-radius:2px; overflow:hidden; }
   .bar > i { display:block; height:100%; width:0; background:var(--acc); transition:width .3s; }
   #log { white-space:pre-wrap; max-height:100px; overflow:auto; margin-top:6px; }
-  details { margin-top:10px; } summary { cursor:pointer; color:var(--dim); }
+  #title { margin:4px 0 16px; min-height:1.4em; }
+  details { margin-top:14px; } summary { cursor:pointer; color:var(--dim); }
   #cmd { width:100%; margin-top:6px; background:#0b0c0e; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:8px; resize:vertical; }
-  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; font-size:11px; color:var(--dim); }
+  .hint { font-size:12.5px; margin:-4px 0 14px; }
 </style>
 </head>
 <body>
 <main>
-  <form id="load" class="row">
-    <input id="url" placeholder="Paste a YouTube link" autocomplete="off">
-    <button class="primary">Play</button>
+  <form id="go" class="row">
+    <input id="url" placeholder="Paste a YouTube link" autocomplete="off" autofocus>
+    <button class="primary">Play ad-free</button>
   </form>
-
-  <div class="player"><div id="yt" class="empty">paste a link</div></div>
+  <div id="title" class="dim"></div>
 
   <div class="row">
-    <button id="setIn">In <kbd>I</kbd></button>
-    <input id="tIn" class="time" placeholder="start">
-    <span class="dim">→</span>
-    <input id="tOut" class="time" placeholder="end">
-    <button id="setOut">Out <kbd>O</kbd></button>
-    <button id="loopBtn" class="on" title="Loop between in and out">Loop segment <kbd>L</kbd></button>
-    <button id="clear">Clear</button>
-    <span id="dur" class="dim mono"></span>
-    <span class="spacer"></span>
-    <span class="row dim"><span id="dot" class="dot"></span><span id="helperState"></span></span>
+    <input id="tIn" class="time" placeholder="In  (1:23 or pasted link)">
+    <input id="tOut" class="time" placeholder="Out (2:10 or pasted link)">
+    <button id="loop">Loop segment</button>
+  </div>
+  <p class="hint dim">Tip: right-click the video → “Copy video URL at current time”, paste it into In or Out.</p>
+
+  <div class="row">
     <button id="dl" class="primary">Download</button>
+    <span id="what" class="dim mono"></span>
+    <span style="flex:1"></span>
+    <span class="row dim" style="margin:0"><span id="dot" class="dot"></span><span id="helperState"></span></span>
   </div>
   <div class="bar"><i id="prog"></i></div>
   <div id="log" class="mono dim"></div>
@@ -65,7 +60,7 @@
 <script>
 const HELPER = 'http://127.0.0.1:8765';
 const $ = id => document.getElementById(id);
-let player = null, videoId = null, apiReady = false, pending = null, loopSeg = true;
+let videoId = null;
 
 function parseId(s) {
   s = (s || '').trim();
@@ -78,53 +73,56 @@ function parseId(s) {
   } catch (e) {}
   return null;
 }
-const toSec = s => { s = (s || '').trim(); if (!s) return null; const p = s.split(':').map(Number); return p.some(isNaN) ? null : p.reduce((a, b) => a * 60 + b, 0); };
-const fmt = t => { const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = (t % 60).toFixed(2).padStart(5, '0').replace(/\.00$/, ''); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + s; };
+function hms(t) { // "90", "1m30s", "1h2m3s"
+  if (/^\d+(\.\d+)?$/.test(t)) return +t;
+  const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+  return m ? (+(m[1]||0))*3600 + (+(m[2]||0))*60 + (+(m[3]||0)) : null;
+}
+function toSec(s) { // "1:23", "83.5", or a link with t=/start=
+  s = (s || '').trim(); if (!s) return null;
+  if (/[a-z]{3,}|\//i.test(s)) {
+    try { const u = new URL(s.startsWith('http') ? s : 'https://' + s);
+          const t = u.searchParams.get('t') || u.searchParams.get('start'); return t ? hms(t) : null; } catch (e) { return null; }
+  }
+  const p = s.split(':').map(Number); return p.some(isNaN) ? null : p.reduce((a, b) => a * 60 + b, 0);
+}
+const fmt = t => { const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = (t % 60).toFixed(1).padStart(4, '0').replace(/\.0$/, ''); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + s; };
 const inT = () => toSec($('tIn').value), outT = () => toSec($('tOut').value);
-const now = () => player?.getCurrentTime ? player.getCurrentTime() : null;
 
-// player
-window.onYouTubeIframeAPIReady = () => { apiReady = true; if (pending) load(pending); };
-const tag = document.createElement('script'); tag.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
-
-function load(id) {
-  videoId = id; history.replaceState(null, '', '#' + id);
-  if (!apiReady) { pending = id; return; }
-  if (player) player.destroy();
-  const el = document.createElement('div'); el.id = 'yt'; $('yt').replaceWith(el);
-  player = new YT.Player('yt', {
-    host: 'https://www.youtube-nocookie.com', videoId: id,
-    playerVars: { autoplay: 1, iv_load_policy: 3, rel: 0, playsinline: 1, loop: 1, playlist: id },
-    events: { onReady: e => e.target.playVideo() }
-  });
+function playerUrl(id, a, b) {
+  const p = new URLSearchParams({ playlist: id, autoplay: 1, iv_load_policy: 3, loop: 1, rel: 0 });
+  if (a != null) p.set('start', Math.floor(a));
+  if (b != null) p.set('end', Math.ceil(b));
+  return `https://www.youtube-nocookie.com/embed/${id}?${p}`;
+}
+function open(a, b) {
+  if (!videoId) return;
+  // separate tab so this page stays usable for in/out + download; reuses the same tab each time
+  window.open(playerUrl(videoId, a, b), 'ytplayer');
+}
+function setVideo(id) {
+  videoId = id; history.replaceState(null, '', '?v=' + id);
+  $('title').textContent = '';
+  fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${id}`).then(r => r.json())
+    .then(j => { if (j.title && videoId === id) $('title').textContent = j.title; }).catch(() => {});
   update();
 }
-$('load').onsubmit = e => {
+
+$('go').onsubmit = e => {
   e.preventDefault();
   const id = parseId($('url').value);
   if (!id) { $('url').value = ''; $('url').placeholder = 'No YouTube video found in that link'; return; }
-  $('tIn').value = $('tOut').value = '';
-  load(id);
+  if (id !== videoId) { $('tIn').value = $('tOut').value = ''; }
+  setVideo(id);
+  const t = toSec($('url').value); // keep ?t= from the pasted link
+  open(t, null);
 };
-
-// segment loop
-setInterval(() => {
-  const t = now(), a = inT(), b = outT();
-  if (!loopSeg || t == null || (a == null && b == null)) return;
-  if ((b != null && t >= b) || (a != null && t < a - 0.3)) player.seekTo(a ?? 0, true);
-}, 50);
-function mark(which) { const t = now(); if (t == null) return; $(which).value = fmt(t); update(); if (which === 'tIn' && loopSeg) player.seekTo(t, true); }
-$('setIn').onclick = () => mark('tIn');
-$('setOut').onclick = () => { mark('tOut'); if (loopSeg) player.seekTo(inT() ?? 0, true); };
-$('loopBtn').onclick = () => { loopSeg = !loopSeg; $('loopBtn').classList.toggle('on', loopSeg); };
-$('clear').onclick = () => { $('tIn').value = $('tOut').value = ''; update(); };
+$('url').addEventListener('paste', () => setTimeout(() => $('go').requestSubmit(), 0));
+$('loop').onclick = () => open(inT() ?? 0, outT());
 $('tIn').oninput = $('tOut').oninput = update;
-document.addEventListener('keydown', e => {
-  if (e.target.matches('input, textarea')) return;
-  ({ i: () => $('setIn').click(), o: () => $('setOut').click(), l: () => $('loopBtn').click() })[e.key]?.();
-});
+// show pasted links as plain times
+['tIn', 'tOut'].forEach(k => $(k).addEventListener('change', () => { const t = toSec($(k).value); if (t != null) $(k).value = fmt(t); update(); }));
 
-// command
 function job() { return { id: videoId, start: inT(), end: outT(), fmt: 'best', exact: true }; }
 function command(j) {
   const seg = j.start != null || j.end != null, r = `${j.start ?? 0}-${j.end ?? 'inf'}`;
@@ -135,11 +133,10 @@ function command(j) {
 }
 function update() {
   const a = inT(), b = outT();
-  $('dur').textContent = !videoId ? '' : b != null ? fmt(Math.max(0, b - (a ?? 0))) : a != null ? 'to end' : 'whole video';
+  $('what').textContent = !videoId ? '' : b != null ? `segment ${fmt(a ?? 0)}–${fmt(b)} (${fmt(Math.max(0, b - (a ?? 0)))})` : a != null ? `from ${fmt(a)} to end` : 'whole video';
   $('cmd').value = videoId ? command(job()) : '';
 }
 
-// helper
 let helperUp = false;
 async function ping() {
   try { helperUp = (await fetch(HELPER + '/ping', { cache: 'no-store' })).ok; } catch (e) { helperUp = false; }
@@ -151,10 +148,7 @@ ping(); setInterval(ping, 5000);
 
 $('dl').onclick = async () => {
   if (!videoId) return;
-  if (!helperUp) {
-    await navigator.clipboard.writeText($('cmd').value);
-    $('log').textContent = 'Command copied – helper not running (python ytseg.py)'; return;
-  }
+  if (!helperUp) { await navigator.clipboard.writeText($('cmd').value); $('log').textContent = 'Command copied – helper not running (python ytseg.py)'; return; }
   $('log').textContent = 'starting…'; $('prog').style.width = '0';
   const { job: jid, error } = await (await fetch(HELPER + '/download', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(job()) })).json();
   if (error) { $('log').textContent = error; return; }
@@ -170,8 +164,10 @@ $('dl').onclick = async () => {
   }, 700);
 };
 
-const boot = parseId(new URLSearchParams(location.search).get('v') || location.hash.slice(1));
-if (boot) { $('url').value = 'https://youtu.be/' + boot; load(boot); }
+// boot: ?v=ID, #ID, or #<full youtube url>
+const q = new URLSearchParams(location.search).get('v') || decodeURIComponent(location.hash.slice(1));
+const boot = parseId(q);
+if (boot) { $('url').value = 'https://www.youtube.com/watch?v=' + boot; setVideo(boot); }
 </script>
 </body>
 </html>
