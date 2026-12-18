@@ -18,8 +18,7 @@ OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "Downloads" / "y
 ALLOWED_ORIGINS = {"https://mixil74.github.io", "http://localhost:8000", "http://127.0.0.1:8000", "null"}
 FORMATS = {
     "best":  ["-f", "bv*+ba/b", "--merge-output-format", "mp4"],  # true max: 4K/8K, VP9/AV1
-    "1080":  ["-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b", "--merge-output-format", "mp4"],
-    "720":   ["-f", "bv*[height<=720][ext=mp4]+ba[ext=m4a]/bv*[height<=720]+ba/b", "--merge-output-format", "mp4"],
+    **{h: ["-f", f"bv*[height<={h}]+ba/b[height<={h}]", "--merge-output-format", "mp4"] for h in ("2160", "1440", "1080", "720")},
     "audio": ["-x", "--audio-format", "mp3"],
 }
 JOBS = {}
