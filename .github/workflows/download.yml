@@ -1,0 +1,76 @@
+name: download
+run-name: "dl ${{ inputs.rid || 'test' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      id:    { description: "YouTube video id", required: true }
+      start: { description: "start seconds (empty = 0)", required: false, default: "" }
+      end:   { description: "end seconds (empty = end)", required: false, default: "" }
+      q:     { description: "best | 2160 | 1440 | 1080 | 720 | audio", required: false, default: "best" }
+      rid:   { description: "request id from the page", required: false, default: "" }
+  push:
+    paths: [".github/test-request.json"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github }
+      - name: Read request
+        id: req
+        env:
+          IN_ID: ${{ inputs.id }}
+          IN_START: ${{ inputs.start }}
+          IN_END: ${{ inputs.end }}
+          IN_Q: ${{ inputs.q }}
+          IN_RID: ${{ inputs.rid }}
+        run: |
+          if [ -z "$IN_ID" ]; then   # push-triggered test
+            IN_ID=$(jq -r .id .github/test-request.json); IN_START=$(jq -r '.start // ""' .github/test-request.json)
+            IN_END=$(jq -r '.end // ""' .github/test-request.json); IN_Q=$(jq -r '.q // "best"' .github/test-request.json); IN_RID=test
+          fi
+          [[ "$IN_ID" =~ ^[A-Za-z0-9_-]{11}$ ]] || { echo "bad id"; exit 1; }
+          [[ -z "$IN_START" || "$IN_START" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad start"; exit 1; }
+          [[ -z "$IN_END" || "$IN_END" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad end"; exit 1; }
+          [[ "$IN_Q" =~ ^(best|2160|1440|1080|720|audio)$ ]] || { echo "bad q"; exit 1; }
+          [[ "$IN_RID" =~ ^[A-Za-z0-9_-]{0,40}$ ]] || { echo "bad rid"; exit 1; }
+          { echo "id=$IN_ID"; echo "start=$IN_START"; echo "end=$IN_END"; echo "q=$IN_Q"; echo "rid=${IN_RID:-manual}"; } >> "$GITHUB_OUTPUT"
+      - uses: denoland/setup-deno@v2      # yt-dlp needs a JS runtime for YouTube
+        with: { deno-version: v2.x }
+      - name: Install yt-dlp + ffmpeg
+        run: |
+          pip install -U "yt-dlp[default]"
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg > /dev/null
+          yt-dlp --version
+      - name: Download
+        env:
+          ID: ${{ steps.req.outputs.id }}
+          S: ${{ steps.req.outputs.start }}
+          E: ${{ steps.req.outputs.end }}
+          Q: ${{ steps.req.outputs.q }}
+          COOKIES: ${{ secrets.YT_COOKIES }}
+        run: |
+          mkdir -p out
+          args=(--no-playlist --newline -o "out/%(title).120B [%(id)s]%(section_start& {}|)s%(section_end&-{}|)s.%(ext)s")
+          case "$Q" in
+            audio) args+=(-x --audio-format mp3) ;;
+            best)  args+=(-f "bv*+ba/b" --merge-output-format mp4) ;;
+            *)     args+=(-f "bv*[height<=$Q]+ba/b[height<=$Q]" --merge-output-format mp4) ;;
+          esac
+          if [ -n "$S$E" ]; then args+=(--download-sections "*${S:-0}-${E:-inf}" --force-keyframes-at-cuts); fi
+          if [ -n "$COOKIES" ]; then printf '%s' "$COOKIES" > cookies.txt; args+=(--cookies cookies.txt); fi
+          yt-dlp "${args[@]}" "https://www.youtube.com/watch?v=$ID"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.req.outputs.rid }}
+          path: out/*
+          retention-days: 1
+          compression-level: 0
