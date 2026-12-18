@@ -342,14 +342,14 @@ async function copyText(text) {
   catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; }
 }
 function log(s) { $('log').textContent = s; clearTimeout(log.t); log.t = setTimeout(() => $('log').textContent = '', 2500); }
-// YouTube only takes whole seconds; embed URLs are the only links with an end point, and only the nocookie host still plays them in a plain tab
+// Bare YouTube embed links (start/end) now fail with Error 153 when opened directly,
+// so the only working link that carries in/out is this page itself.
 function shareUrl() {
   if (!videoId) return '';
-  if (A == null && B == null) return `https://www.youtube.com/watch?v=${videoId}`;
-  const p = new URLSearchParams();
-  if (A != null) p.set('start', Math.floor(A));
-  if (B != null) p.set('end', Math.ceil(B));
-  return `https://www.youtube-nocookie.com/embed/${videoId}?${p}`;
+  const p = new URLSearchParams({ v: videoId });
+  if (A != null) p.set('in', +A.toFixed(3));
+  if (B != null) p.set('out', +B.toFixed(3));
+  return `${location.origin}${location.pathname}?${p}`;
 }
 async function copyLink() { if (!videoId) return; $('copyLink').textContent = await copyText(shareUrl()) ? 'COPIED' : 'FAILED'; setTimeout(() => $('copyLink').textContent = 'COPY', 1200); }
 $('copyLink').onclick = copyLink;
