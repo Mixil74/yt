@@ -5,63 +5,212 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>yt</title>
 <style>
-  :root { --bg:#0e0f11; --panel:#17191c; --line:#2a2d32; --fg:#e8e8e8; --dim:#8a8f98; --acc:#ff4d3d; --ok:#4cd07d; }
+  :root {
+    --bg:#0b0c0e; --bg2:#121418; --panel:#16191e; --line:#252a31; --line2:#323843;
+    --fg:#e9ecf1; --dim:#7d8594; --faint:#4a515d;
+    --acc:#ff5a36; --acc2:#ffb13b; --seg:rgba(255,90,54,.18); --ok:#3fd17f;
+    --u: clamp(11px, 0.55vw + 6px, 16px);            /* base unit scales with the window */
+    --tc: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
-  main { max-width:760px; margin:0 auto; padding:32px 16px; }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
-  input, button { font:inherit; color:var(--fg); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:9px 12px; }
-  input:focus { outline:1px solid var(--acc); }
-  button { cursor:pointer; } button:hover { border-color:var(--dim); }
-  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
-  #url { flex:1; min-width:240px; }
-  .time { flex:1; min-width:150px; font-family:ui-monospace,Menlo,Consolas,monospace; }
-  .dim { color:var(--dim); } .mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; }
-  .dot { width:9px; height:9px; border-radius:50%; background:#555; display:inline-block; } .dot.on { background:var(--ok); }
-  .bar { height:3px; background:var(--line); border-radius:2px; overflow:hidden; }
-  .bar > i { display:block; height:100%; width:0; background:var(--acc); transition:width .3s; }
-  #log { white-space:pre-wrap; max-height:100px; overflow:auto; margin-top:6px; }
-  #title { margin:4px 0 16px; min-height:1.4em; }
-  details { margin-top:14px; } summary { cursor:pointer; color:var(--dim); }
-  #cmd { width:100%; margin-top:6px; background:#0b0c0e; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:8px; resize:vertical; }
-  .hint { font-size:12.5px; margin:-4px 0 14px; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:var(--u)/1.35 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+         display:flex; flex-direction:column; overflow:hidden; user-select:none; -webkit-user-select:none; }
+  input, select, button { font:inherit; color:inherit; }
+
+  /* ---------- top bar ---------- */
+  header { display:flex; gap:calc(var(--u)*.6); align-items:center; padding:calc(var(--u)*.6) calc(var(--u)*1); border-bottom:1px solid var(--line); background:var(--bg2); }
+  .logo { font-weight:800; letter-spacing:-.02em; font-size:calc(var(--u)*1.25); }
+  .logo b { color:var(--acc); }
+  #url { flex:0 1 32em; min-width:10em; background:var(--bg); border:1px solid var(--line); border-radius:calc(var(--u)*.4); padding:calc(var(--u)*.45) calc(var(--u)*.7); outline:none; user-select:text; }
+  #url:focus { border-color:var(--acc); }
+  #title { flex:1; min-width:0; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:right; }
+
+  /* ---------- stage ---------- */
+  .stage { flex:1; min-height:0; display:grid; place-items:center; container-type:size; padding:calc(var(--u)*.8); }
+  .video { position:relative; width:min(100cqw, 100cqh * 16 / 9); aspect-ratio:16/9; background:#000; border-radius:calc(var(--u)*.3); overflow:hidden; box-shadow:0 0 0 1px var(--line), 0 20px 60px rgba(0,0,0,.5); }
+  .video iframe { position:absolute; inset:0; width:100%; height:100%; border:0; pointer-events:none; }
+  #shield { position:absolute; inset:0; cursor:pointer; }
+  #empty { position:absolute; inset:0; display:grid; place-items:center; color:var(--faint); font-size:calc(var(--u)*1.1); }
+  #flash { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(.9); font-size:calc(var(--u)*3); opacity:0; transition:opacity .35s, transform .35s; pointer-events:none; text-shadow:0 2px 20px #000; }
+  #flash.show { opacity:.9; transform:translate(-50%,-50%) scale(1); transition:none; }
+  .video:fullscreen { border-radius:0; width:100%; height:100%; aspect-ratio:auto; }
+
+  /* ---------- deck ---------- */
+  .deck { background:var(--bg2); border-top:1px solid var(--line); padding:calc(var(--u)*.6) calc(var(--u)*1) calc(var(--u)*.8); display:flex; flex-direction:column; gap:calc(var(--u)*.55); }
+  .row { display:flex; align-items:center; gap:calc(var(--u)*.45); }
+  .grow { flex:1; }
+  .btn { background:var(--panel); border:1px solid var(--line); border-radius:calc(var(--u)*.35); height:calc(var(--u)*2.2); min-width:calc(var(--u)*2.4); padding:0 calc(var(--u)*.6);
+         display:inline-grid; place-items:center; cursor:pointer; color:var(--fg); transition:border-color .12s, background .12s; }
+  .btn:hover { border-color:var(--line2); background:#1b1f25; }
+  .btn:active { background:#20252c; }
+  .btn.on { color:var(--acc); border-color:rgba(255,90,54,.55); }
+  .btn.big { min-width:calc(var(--u)*3); background:var(--fg); color:var(--bg); border-color:var(--fg); }
+  .btn.big:hover { background:#fff; }
+  .btn svg { width:calc(var(--u)*1.05); height:calc(var(--u)*1.05); fill:currentColor; }
+  .group { display:flex; gap:2px; }
+  .group .btn { border-radius:0; } .group .btn:first-child { border-radius:calc(var(--u)*.35) 0 0 calc(var(--u)*.35); } .group .btn:last-child { border-radius:0 calc(var(--u)*.35) calc(var(--u)*.35) 0; }
+  .tc { font-family:var(--tc); font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+  #clock { font-size:calc(var(--u)*1.55); font-weight:500; min-width:7.2em; }
+  #clockDur { color:var(--dim); }
+  select.sel { background:var(--panel); border:1px solid var(--line); border-radius:calc(var(--u)*.35); height:calc(var(--u)*2.2); padding:0 calc(var(--u)*.5); cursor:pointer; outline:none; }
+  .lbl { color:var(--dim); font-size:calc(var(--u)*.78); text-transform:uppercase; letter-spacing:.08em; }
+
+  /* ---------- timeline ---------- */
+  #tl { position:relative; height:calc(var(--u)*4.4); background:var(--bg); border:1px solid var(--line); border-radius:calc(var(--u)*.35); overflow:hidden; cursor:crosshair; touch-action:none; }
+  #ruler { position:absolute; left:0; right:0; top:0; height:calc(var(--u)*1.3); border-bottom:1px solid var(--line); }
+  .tick { position:absolute; top:0; bottom:0; border-left:1px solid var(--line2); }
+  .tick.minor { top:60%; border-color:var(--line); }
+  .tick span { position:absolute; left:4px; top:1px; font:calc(var(--u)*.7) var(--tc); color:var(--faint); white-space:nowrap; }
+  #track { position:absolute; left:0; right:0; top:calc(var(--u)*1.3); bottom:0; }
+  #buffer { position:absolute; left:0; top:45%; height:10%; background:var(--line); }
+  #seg { position:absolute; top:0; bottom:0; background:var(--seg); border-left:1px solid var(--acc); border-right:1px solid var(--acc); }
+  #seg.off { background:rgba(255,255,255,.05); border-color:var(--faint); }
+  .handle { position:absolute; top:0; bottom:0; width:calc(var(--u)*1.1); cursor:ew-resize; z-index:2; }
+  .handle::after { content:""; position:absolute; top:0; bottom:0; width:calc(var(--u)*.55); background:var(--acc); }
+  #hIn { transform:translateX(-100%); } #hIn::after { right:0; border-radius:4px 0 0 4px; }
+  #hOut::after { left:0; border-radius:0 4px 4px 0; }
+  .handle:hover::after, .handle.drag::after { background:var(--acc2); }
+  .handle .hl { position:absolute; top:50%; transform:translateY(-50%); font:700 calc(var(--u)*.65) var(--tc); color:var(--bg); z-index:1; }
+  #hIn .hl { right:calc(var(--u)*.12); } #hOut .hl { left:calc(var(--u)*.12); }
+  #ph { position:absolute; top:0; bottom:0; width:0; z-index:3; cursor:ew-resize; }
+  #ph::before { content:""; position:absolute; left:-1px; top:0; bottom:0; width:2px; background:#fff; box-shadow:0 0 8px rgba(255,255,255,.4); }
+  #ph::after { content:""; position:absolute; left:calc(var(--u)*-.55); top:0; border:calc(var(--u)*.55) solid transparent; border-top:calc(var(--u)*.7) solid #fff; }
+  #ph .grab { position:absolute; left:calc(var(--u)*-.7); width:calc(var(--u)*1.4); top:0; bottom:0; }
+  #hover { position:absolute; top:0; bottom:0; width:1px; background:rgba(255,255,255,.18); pointer-events:none; display:none; }
+  #hoverTc { position:absolute; bottom:calc(100% + 6px); transform:translateX(-50%); background:var(--panel); border:1px solid var(--line2); border-radius:4px; padding:2px 6px; font:calc(var(--u)*.75) var(--tc); color:var(--fg); pointer-events:none; white-space:nowrap; display:none; z-index:5; }
+  .tlwrap { position:relative; }
+
+  /* ---------- in/out ---------- */
+  .tcfield { display:flex; align-items:center; background:var(--bg); border:1px solid var(--line); border-radius:calc(var(--u)*.35); height:calc(var(--u)*2.2); padding-left:calc(var(--u)*.55); }
+  .tcfield:focus-within { border-color:var(--acc); }
+  .tcfield .lbl { color:var(--acc); font-weight:700; }
+  .tcfield input { width:8.6em; background:none; border:0; outline:none; padding:0 calc(var(--u)*.5); font-family:var(--tc); font-variant-numeric:tabular-nums; user-select:text; }
+  #segLen { color:var(--dim); min-width:7em; text-align:center; }
+
+  /* ---------- export ---------- */
+  .dot { width:calc(var(--u)*.55); height:calc(var(--u)*.55); border-radius:50%; background:var(--faint); display:inline-block; }
+  .dot.on { background:var(--ok); box-shadow:0 0 8px var(--ok); }
+  #dl { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; padding:0 calc(var(--u)*1.1); }
+  #dl:hover { background:#ff6d4d; }
+  #prog { position:absolute; left:0; bottom:0; height:2px; width:0; background:var(--acc); transition:width .3s; }
+  #log { color:var(--dim); font:calc(var(--u)*.78) var(--tc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:40em; user-select:text; }
+  .keys { color:var(--faint); font-size:calc(var(--u)*.75); }
+  kbd { font:inherit; border:1px solid var(--line2); border-bottom-width:2px; border-radius:3px; padding:0 .3em; color:var(--dim); }
+  @media (max-width: 900px) { .keys, #title { display:none; } .row { flex-wrap:wrap; } }
 </style>
 </head>
 <body>
-<main>
-  <form id="go" class="row">
-    <input id="url" placeholder="Paste a YouTube link" autocomplete="off" autofocus>
-    <button class="primary">Play ad-free</button>
-  </form>
-  <div id="title" class="dim"></div>
+<header>
+  <div class="logo">y<b>t</b></div>
+  <input id="url" placeholder="Paste a YouTube link" autocomplete="off" spellcheck="false">
+  <div id="title"></div>
+</header>
 
-  <div class="row">
-    <input id="tIn" class="time" placeholder="In  (1:23 or pasted link)">
-    <input id="tOut" class="time" placeholder="Out (2:10 or pasted link)">
-    <button id="loop">Loop segment</button>
+<div class="stage">
+  <div class="video" id="video">
+    <div id="empty">paste a YouTube link</div>
+    <div id="shield" hidden></div>
+    <div id="flash"></div>
   </div>
-  <p class="hint dim">Player opens in this tab; press Back to return here. Tip: right-click the video → “Copy video URL at current time”, paste it into In or Out.</p>
+</div>
 
+<div class="deck">
+  <!-- transport -->
   <div class="row">
-    <button id="dl" class="primary">Download</button>
-    <span id="what" class="dim mono"></span>
-    <span style="flex:1"></span>
-    <span class="row dim" style="margin:0"><span id="dot" class="dot"></span><span id="helperState"></span></span>
+    <span id="clock" class="tc">00:00:00:00</span>
+    <span class="grow"></span>
+    <div class="group">
+      <button class="btn" id="goIn" title="Go to in (Shift+I)"><svg viewBox="0 0 16 16"><path d="M2 2h2v12H2zM14 2v12L5 8z"/></svg></button>
+      <button class="btn" id="stepB" title="Back 1 frame (←)"><svg viewBox="0 0 16 16"><path d="M11 2v12L3 8z"/><path d="M12 2h2v12h-2z"/></svg></button>
+    </div>
+    <button class="btn big" id="pp" title="Play / pause (Space, K)"><svg viewBox="0 0 16 16" id="ppIcon"><path d="M4 2l10 6-10 6z"/></svg></button>
+    <div class="group">
+      <button class="btn" id="stepF" title="Forward 1 frame (→)"><svg viewBox="0 0 16 16"><path d="M5 2v12l8-6z"/><path d="M2 2h2v12H2z"/></svg></button>
+      <button class="btn" id="goOut" title="Go to out (Shift+O)"><svg viewBox="0 0 16 16"><path d="M12 2h2v12h-2zM2 2v12l9-6z"/></svg></button>
+    </div>
+    <button class="btn on" id="loop" title="Loop in→out (R)"><svg viewBox="0 0 16 16"><path d="M4 5h7V3l3 3-3 3V7H4a1 1 0 00-1 1v1H1V8a3 3 0 013-3zm8 6H5v2l-3-3 3-3v2h7a1 1 0 001-1V7h2v1a3 3 0 01-3 3z"/></svg></button>
+    <span class="grow"></span>
+    <select class="sel tc" id="rate" title="Speed">
+      <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+    </select>
+    <select class="sel tc" id="fps" title="Timecode frame rate">
+      <option>24</option><option selected>25</option><option>30</option><option>50</option><option>60</option>
+    </select>
+    <button class="btn" id="mute" title="Mute (M)"><svg viewBox="0 0 16 16" id="muteIcon"><path d="M2 6h3l4-3v10L5 10H2z"/><path d="M11 5a4 4 0 010 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+    <button class="btn" id="fs" title="Fullscreen (F)"><svg viewBox="0 0 16 16"><path d="M2 2h5v2H4v3H2zm12 0v5h-2V4H9V2zM2 14V9h2v3h3v2zm12 0H9v-2h3V9h2z"/></svg></button>
+    <span id="clockDur" class="tc" style="min-width:6.5em;text-align:right">/ 00:00:00:00</span>
   </div>
-  <div class="bar"><i id="prog"></i></div>
-  <div id="log" class="mono dim"></div>
 
-  <details>
-    <summary>yt-dlp command</summary>
-    <textarea id="cmd" class="mono" rows="3" readonly></textarea>
-  </details>
-</main>
+  <!-- timeline -->
+  <div class="tlwrap">
+    <div id="hoverTc"></div>
+    <div id="tl" title="Click/drag to scrub · drag the orange handles for in/out · wheel to zoom · double-click to fit">
+      <div id="ruler"></div>
+      <div id="track">
+        <div id="buffer"></div>
+        <div id="seg"></div>
+        <div class="handle" id="hIn"><span class="hl">I</span></div>
+        <div class="handle" id="hOut"><span class="hl">O</span></div>
+      </div>
+      <div id="hover"></div>
+      <div id="ph"><div class="grab"></div></div>
+    </div>
+  </div>
+
+  <!-- in / out / export -->
+  <div class="row" style="position:relative">
+    <div class="tcfield"><span class="lbl">In</span><input id="tIn" class="tc" placeholder="--:--:--:--" spellcheck="false"></div>
+    <button class="btn" id="setIn" title="Set in at playhead (I)">Mark <kbd>I</kbd></button>
+    <span id="segLen" class="tc">whole video</span>
+    <button class="btn" id="setOut" title="Set out at playhead (O)">Mark <kbd>O</kbd></button>
+    <div class="tcfield"><span class="lbl">Out</span><input id="tOut" class="tc" placeholder="--:--:--:--" spellcheck="false"></div>
+    <button class="btn" id="clear" title="Clear in/out (X)">✕</button>
+    <span class="grow"></span>
+    <span id="log"></span>
+    <span class="dot" id="dot" title="Local download helper"></span>
+    <select class="sel" id="q" title="Download quality">
+      <option value="best">Best (up to 8K)</option>
+      <option value="2160">2160p</option>
+      <option value="1440">1440p</option>
+      <option value="1080">1080p</option>
+      <option value="720">720p</option>
+      <option value="audio">Audio (mp3)</option>
+    </select>
+    <button class="btn" id="dl" title="Download the in→out range (Shift+D copies the yt-dlp command)">Download</button>
+    <div id="prog"></div>
+  </div>
+
+  <div class="keys">
+    <kbd>Space</kbd>/<kbd>K</kbd> play · <kbd>J</kbd><kbd>L</kbd> ∓1 s · <kbd>←</kbd><kbd>→</kbd> frame (<kbd>Shift</kbd> 1 s) · <kbd>I</kbd><kbd>O</kbd> mark · <kbd>Shift</kbd>+<kbd>I</kbd>/<kbd>O</kbd> go to · <kbd>X</kbd> clear · <kbd>R</kbd> loop · <kbd>M</kbd> mute · <kbd>F</kbd> fullscreen · <kbd>Z</kbd> zoom to range · <kbd>Shift</kbd>+<kbd>D</kbd> copy yt-dlp command
+  </div>
+</div>
 
 <script>
-const HELPER = 'http://127.0.0.1:8765';
+const HELPER = 'http://127.0.0.1:8765', YT = 'https://www.youtube-nocookie.com';
 const $ = id => document.getElementById(id);
-let videoId = null;
+let frame = null, videoId = null;
+let st = { t: 0, dur: 0, state: -1, muted: false, loaded: 0 };
+let A = null, B = null;                 // in / out in seconds
+let loopOn = true, lastSeek = 0, view = [0, 1];
+const fps = () => +$('fps').value;
 
+// ---------- time / TC ----------
+const pad = n => String(n).padStart(2, '0');
+function tc(t) {
+  t = Math.max(0, t || 0); const f = fps();
+  const fr = Math.floor(t * f + 1e-6);
+  return `${pad(Math.floor(fr / (3600 * f)))}:${pad(Math.floor(fr / (60 * f)) % 60)}:${pad(Math.floor(fr / f) % 60)}:${pad(fr % f)}`;
+}
+function short(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return t >= 3600 ? `${Math.floor(t / 3600)}:${pad(m % 60)}:${pad(s)}` : `${m}:${pad(s)}`; }
+const hms = t => { if (/^\d+(\.\d+)?$/.test(t)) return +t; const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/); return m ? (+(m[1]||0))*3600 + (+(m[2]||0))*60 + (+(m[3]||0)) : null; };
+function parseT(s) {                     // TC hh:mm:ss:ff, mm:ss(.ms), seconds, or a link with t=
+  s = (s || '').trim(); if (!s) return null;
+  if (/[a-z]{3,}|\//i.test(s)) { try { const u = new URL(s.startsWith('http') ? s : 'https://' + s); const t = u.searchParams.get('t') || u.searchParams.get('start'); return t ? hms(t) : null; } catch (e) { return null; } }
+  const p = s.split(/[:;]/).map(Number); if (p.some(isNaN)) return null;
+  if (p.length === 4) return p[0] * 3600 + p[1] * 60 + p[2] + p[3] / fps();
+  return p.reduce((a, b) => a * 60 + b, 0);
+}
 function parseId(s) {
   s = (s || '').trim();
   if (/^[\w-]{11}$/.test(s)) return s;
@@ -73,108 +222,289 @@ function parseId(s) {
   } catch (e) {}
   return null;
 }
-function hms(t) { // "90", "1m30s", "1h2m3s"
-  if (/^\d+(\.\d+)?$/.test(t)) return +t;
-  const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
-  return m ? (+(m[1]||0))*3600 + (+(m[2]||0))*60 + (+(m[3]||0)) : null;
-}
-function toSec(s) { // "1:23", "83.5", or a link with t=/start=
-  s = (s || '').trim(); if (!s) return null;
-  if (/[a-z]{3,}|\//i.test(s)) {
-    try { const u = new URL(s.startsWith('http') ? s : 'https://' + s);
-          const t = u.searchParams.get('t') || u.searchParams.get('start'); return t ? hms(t) : null; } catch (e) { return null; }
-  }
-  const p = s.split(':').map(Number); return p.some(isNaN) ? null : p.reduce((a, b) => a * 60 + b, 0);
-}
-const fmt = t => { const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = (t % 60).toFixed(1).padStart(4, '0').replace(/\.0$/, ''); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + s; };
-const inT = () => toSec($('tIn').value), outT = () => toSec($('tOut').value);
 
-function playerUrl(id, a, b) {
-  const p = new URLSearchParams({ playlist: id, autoplay: 1, iv_load_policy: 3, loop: 1, rel: 0 });
-  if (a != null) p.set('start', Math.floor(a));
-  if (b != null) p.set('end', Math.ceil(b));
-  return `https://www.youtube-nocookie.com/embed/${id}?${p}`;
-}
-function saveState() {
-  const p = new URLSearchParams({ v: videoId });
-  if ($('tIn').value.trim()) p.set('in', $('tIn').value.trim());
-  if ($('tOut').value.trim()) p.set('out', $('tOut').value.trim());
-  history.replaceState(null, '', '?' + p);
-}
-function play(a, b) {
-  if (!videoId) return;
-  saveState();                                   // Back returns here with video + in/out intact
-  location.assign(playerUrl(videoId, a, b));     // same tab, top-level = no ads, no popup blocker
-}
-function setVideo(id) {
-  videoId = id; saveState();
+// ---------- player ----------
+function load(id, start = 0) {
+  videoId = id; st = { t: start, dur: 0, state: -1, muted: false, loaded: 0 }; view = [0, 1];
+  const p = new URLSearchParams({ autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, playsinline: 1,
+                                  modestbranding: 1, cc_load_policy: 0, enablejsapi: 1, origin: location.origin });
+  if (start) p.set('start', Math.floor(start));
+  frame?.remove();
+  frame = document.createElement('iframe');
+  frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+  frame.src = `${YT}/embed/${id}?${p}`;
+  frame.onload = () => { listen(); setTimeout(listen, 800); setTimeout(listen, 2000); };
+  $('video').prepend(frame);
+  $('empty').hidden = true; $('shield').hidden = false;
+  save(); render();
   $('title').textContent = '';
   fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${id}`).then(r => r.json())
-    .then(j => { if (j.title && videoId === id) $('title').textContent = j.title; }).catch(() => {});
-  update();
+    .then(j => { if (j.title && videoId === id) { $('title').textContent = j.title; document.title = j.title + ' · yt'; } }).catch(() => {});
+}
+const send = o => frame?.contentWindow?.postMessage(JSON.stringify(Object.assign({ id: 1, channel: 'widget' }, o)), YT);
+const listen = () => send({ event: 'listening' });
+const cmd = (func, ...args) => send({ event: 'command', func, args });
+const dur = () => st.dur || 0;
+function seek(t, exact = true) {
+  t = Math.max(0, Math.min(t, dur() ? dur() - 0.04 : t));
+  st.t = t; lastSeek = performance.now(); cmd('seekTo', t, exact); render();
+}
+const play = () => { cmd('playVideo'); st.state = 1; };
+const pause = () => { cmd('pauseVideo'); st.state = 2; };
+const toggle = () => { st.state === 1 ? pause() : play(); flash(st.state === 1 ? '▶' : '❚❚'); render(); };
+
+window.addEventListener('message', e => {
+  if (e.origin !== YT || !frame || e.source !== frame.contentWindow) return;
+  let d; try { d = JSON.parse(e.data); } catch (_) { return; }
+  const i = d.info; if (!i) return;
+  if (i.currentTime != null && performance.now() - lastSeek > 500 && !drag) st.t = i.currentTime;
+  if (i.duration) { const first = !st.dur; st.dur = i.duration; if (first) fit(); }
+  if (i.playerState != null && !drag) st.state = i.playerState;
+  if (i.muted != null) st.muted = i.muted;
+  if (i.videoLoadedFraction != null) st.loaded = i.videoLoadedFraction;
+  if (i.playbackRate != null) $('rate').value = String(i.playbackRate);
+});
+
+// ticker: interpolate playhead between ~4 Hz updates, enforce loop
+let prev = performance.now();
+(function tick(now) {
+  const dt = (now - prev) / 1000; prev = now;
+  if (st.state === 1 && !drag) st.t += dt * +$('rate').value;
+  if (loopOn && st.state === 1 && !drag && frame) {
+    const a = A ?? 0, b = B ?? null;
+    if (b != null && st.t >= b) seek(a);
+    else if (A != null && st.t < a - 0.5 && performance.now() - lastSeek > 800) seek(a);
+  }
+  render();
+  requestAnimationFrame(tick);
+})(prev);
+
+// ---------- timeline ----------
+const tl = $('tl');
+const vSpan = () => view[1] - view[0];
+const x2t = x => { const r = tl.getBoundingClientRect(); return (view[0] + Math.min(1, Math.max(0, (x - r.left) / r.width)) * vSpan()) * dur(); };
+const pct = t => dur() ? ((t / dur() - view[0]) / vSpan() * 100) : 0;
+function fit() { view = [0, 1]; drawRuler(); }
+function zoomTo(a, b) { if (!dur()) return; const pad = (b - a) * 0.08; view = [Math.max(0, (a - pad) / dur()), Math.min(1, (b + pad) / dur())]; drawRuler(); }
+
+function drawRuler() {
+  const r = $('ruler'); r.textContent = '';
+  if (!dur()) return;
+  const span = vSpan() * dur(), w = tl.clientWidth || 1;
+  const steps = [1 / fps(), 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+  const major = steps.find(s => w / (span / s) >= 90) || 3600;
+  const minor = major / (major >= 60 ? 6 : major >= 10 ? 5 : major >= 1 ? 4 : 5);
+  const t0 = Math.floor(view[0] * dur() / minor) * minor;
+  for (let t = t0; t <= view[1] * dur() + 1e-9; t += minor) {
+    const isMajor = Math.abs(t / major - Math.round(t / major)) < 1e-6;
+    const d = document.createElement('div'); d.className = 'tick' + (isMajor ? '' : ' minor');
+    d.style.left = pct(t) + '%';
+    if (isMajor) { const s = document.createElement('span'); s.textContent = major < 1 ? tc(t).slice(3) : short(t); d.appendChild(s); }
+    r.appendChild(d);
+  }
+}
+new ResizeObserver(drawRuler).observe(tl);
+
+function render() {
+  $('clock').textContent = tc(st.t);
+  $('clockDur').textContent = '/ ' + tc(dur());
+  $('ppIcon').innerHTML = st.state === 1 ? '<path d="M3 2h4v12H3zm6 0h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
+  $('muteIcon').innerHTML = st.muted ? '<path d="M2 6h3l4-3v10L5 10H2z"/><path d="M11 6l4 4m0-4l-4 4" stroke="currentColor" stroke-width="1.5"/>'
+                                     : '<path d="M2 6h3l4-3v10L5 10H2z"/><path d="M11 5a4 4 0 010 6" fill="none" stroke="currentColor" stroke-width="1.5"/>';
+  $('ph').style.left = pct(st.t) + '%';
+  $('buffer').style.width = Math.max(0, pct(st.loaded * dur())) + '%';
+  const a = A ?? 0, b = B ?? dur();
+  $('seg').style.left = pct(a) + '%'; $('seg').style.width = (pct(b) - pct(a)) + '%';
+  $('seg').classList.toggle('off', A == null && B == null);
+  $('hIn').style.left = pct(a) + '%'; $('hOut').style.left = pct(b) + '%';
+  $('loop').classList.toggle('on', loopOn);
 }
 
-$('go').onsubmit = e => {
-  e.preventDefault();
+// dragging: playhead / in / out / scrub
+let drag = null;
+function startDrag(kind, e) {
+  if (!dur()) return;
+  e.preventDefault(); e.stopPropagation();
+  drag = { kind, wasPlaying: st.state === 1, last: 0 };
+  if (kind !== 'ph' || true) pause();
+  tl.setPointerCapture(e.pointerId);
+  (kind === 'ph' ? $('ph') : kind === 'in' ? $('hIn') : $('hOut')).classList.add('drag');
+  moveDrag(e);
+}
+function moveDrag(e) {
+  if (!drag) return;
+  let t = x2t(e.clientX);
+  t = Math.round(t * fps()) / fps();                          // snap to frames
+  if (drag.kind === 'in') { if (B != null) t = Math.min(t, B - 1 / fps()); A = t; syncFields(); }
+  if (drag.kind === 'out') { t = Math.max(t, (A ?? 0) + 1 / fps()); B = Math.min(t, dur()); syncFields(); }
+  st.t = t;
+  const now = performance.now();
+  if (now - drag.last > 80) { drag.last = now; lastSeek = now; cmd('seekTo', t, true); }
+  hoverAt(e.clientX);
+}
+function endDrag(e) {
+  if (!drag) return;
+  cmd('seekTo', st.t, true); lastSeek = performance.now();
+  document.querySelectorAll('.drag').forEach(n => n.classList.remove('drag'));
+  if (drag.kind !== 'ph') { save(); if (drag.wasPlaying) seek(A ?? 0); }
+  if (drag.wasPlaying) play();
+  drag = null;
+}
+$('hIn').addEventListener('pointerdown', e => startDrag('in', e));
+$('hOut').addEventListener('pointerdown', e => startDrag('out', e));
+$('ph').addEventListener('pointerdown', e => startDrag('ph', e));
+tl.addEventListener('pointerdown', e => startDrag('ph', e));
+tl.addEventListener('pointermove', e => { drag ? moveDrag(e) : hoverAt(e.clientX); });
+tl.addEventListener('pointerup', endDrag); tl.addEventListener('pointercancel', endDrag);
+tl.addEventListener('pointerleave', () => { if (!drag) { $('hover').style.display = $('hoverTc').style.display = 'none'; } });
+function hoverAt(x) {
+  if (!dur()) return;
+  const r = tl.getBoundingClientRect(), px = Math.min(r.width, Math.max(0, x - r.left));
+  $('hover').style.display = $('hoverTc').style.display = 'block';
+  $('hover').style.left = px + 'px'; $('hoverTc').style.left = px + 'px';
+  $('hoverTc').textContent = tc(x2t(x));
+}
+tl.addEventListener('wheel', e => {
+  if (!dur()) return; e.preventDefault();
+  const r = tl.getBoundingClientRect(), f = (e.clientX - r.left) / r.width, c = view[0] + f * vSpan();
+  if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+    const d = (e.deltaX || e.deltaY) / r.width * vSpan(); let a = view[0] + d, b = view[1] + d;
+    if (a < 0) { b -= a; a = 0; } if (b > 1) { a -= b - 1; b = 1; } view = [a, b];
+  } else {
+    const span = Math.min(1, Math.max(2 / dur() / fps() * 20, vSpan() * Math.exp(e.deltaY * 0.002)));
+    let a = c - f * span, b = a + span; if (a < 0) { a = 0; b = span; } if (b > 1) { b = 1; a = 1 - span; } view = [a, b];
+  }
+  drawRuler(); hoverAt(e.clientX);
+}, { passive: false });
+tl.addEventListener('dblclick', fit);
+
+// ---------- in / out fields ----------
+function syncFields() {
+  if (document.activeElement !== $('tIn')) $('tIn').value = A != null ? tc(A) : '';
+  if (document.activeElement !== $('tOut')) $('tOut').value = B != null ? tc(B) : '';
+  const a = A ?? 0, b = B ?? dur();
+  $('segLen').textContent = A == null && B == null ? 'whole video' : '⟷ ' + tc(Math.max(0, b - a));
+}
+function commitField(which) {
+  const el = which === 'in' ? $('tIn') : $('tOut'), t = parseT(el.value);
+  if (which === 'in') A = t == null ? null : Math.max(0, t); else B = t == null ? null : (dur() ? Math.min(t, dur()) : t);
+  if (A != null && B != null && B <= A) { if (which === 'in') B = null; else A = null; }
+  el.blur(); syncFields(); save(); if (t != null) seek(which === 'in' ? A : B);
+}
+['tIn', 'tOut'].forEach((id, k) => {
+  const which = k ? 'out' : 'in';
+  $(id).addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') commitField(which); if (e.key === 'Escape') { e.target.blur(); syncFields(); } });
+  $(id).addEventListener('change', () => commitField(which));
+  $(id).addEventListener('paste', () => setTimeout(() => commitField(which), 0));
+});
+function markIn() { A = st.t; if (B != null && B <= A) B = null; syncFields(); save(); }
+function markOut() { B = st.t; if (A != null && A >= B) A = null; syncFields(); save(); if (loopOn) seek(A ?? 0); }
+function clearIO() { A = B = null; syncFields(); save(); }
+
+// ---------- buttons ----------
+const step = n => { pause(); seek(Math.round(st.t * fps() + n) / fps()); };
+$('pp').onclick = toggle;
+$('stepB').onclick = () => step(-1); $('stepF').onclick = () => step(1);
+$('goIn').onclick = () => seek(A ?? 0); $('goOut').onclick = () => seek(B ?? dur() - 0.05);
+$('loop').onclick = () => { loopOn = !loopOn; render(); };
+$('rate').onchange = () => cmd('setPlaybackRate', +$('rate').value);
+$('mute').onclick = () => { st.muted ? cmd('unMute') : cmd('mute'); st.muted = !st.muted; };
+$('fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('video').requestFullscreen();
+$('setIn').onclick = markIn; $('setOut').onclick = markOut; $('clear').onclick = clearIO;
+$('fps').onchange = () => { syncFields(); drawRuler(); save(); };
+$('shield').onclick = toggle;
+$('shield').ondblclick = () => $('fs').click();
+function flash(s) { const f = $('flash'); f.textContent = s; f.classList.add('show'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('show'))); }
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey || !frame) return;
+  const k = e.key.toLowerCase(), S = e.shiftKey;
+  const map = {
+    ' ': toggle, k: toggle,
+    j: () => seek(st.t - 1), l: () => seek(st.t + 1),
+    arrowleft: () => S ? seek(st.t - 1) : step(-1), arrowright: () => S ? seek(st.t + 1) : step(1),
+    i: () => S ? seek(A ?? 0) : markIn(), o: () => S ? seek(B ?? dur() - 0.05) : markOut(),
+    x: clearIO, r: () => $('loop').click(), m: () => $('mute').click(), f: () => $('fs').click(),
+    z: () => (A != null || B != null) ? zoomTo(A ?? 0, B ?? dur()) : fit(),
+    home: () => seek(0), end: () => seek(dur() - 0.05),
+    d: () => S && copyCmd(),
+  };
+  if (map[k]) { e.preventDefault(); map[k](); }
+});
+
+// ---------- url ----------
+$('url').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') go(); });
+$('url').addEventListener('paste', () => setTimeout(go, 0));
+function go() {
   const id = parseId($('url').value);
   if (!id) { $('url').value = ''; $('url').placeholder = 'No YouTube video found in that link'; return; }
-  if (id !== videoId) { $('tIn').value = $('tOut').value = ''; }
-  setVideo(id);
-  play(toSec($('url').value), null); // keep ?t= from the pasted link
-};
-$('url').addEventListener('paste', () => setTimeout(() => $('go').requestSubmit(), 0));
-$('loop').onclick = () => play(inT() ?? 0, outT());
-$('tIn').oninput = $('tOut').oninput = () => { update(); if (videoId) saveState(); };
-// show pasted links as plain times
-['tIn', 'tOut'].forEach(k => $(k).addEventListener('change', () => { const t = toSec($(k).value); if (t != null) $(k).value = fmt(t); update(); }));
+  if (id !== videoId) { A = B = null; syncFields(); }
+  load(id, parseT($('url').value) || 0);
+  $('url').blur();
+}
 
-function job() { return { id: videoId, start: inT(), end: outT(), fmt: 'best', exact: true }; }
+// ---------- download ----------
+function save() {
+  if (!videoId) return;
+  const p = new URLSearchParams({ v: videoId });
+  if (A != null) p.set('in', A.toFixed(3).replace(/\.?0+$/, ''));
+  if (B != null) p.set('out', B.toFixed(3).replace(/\.?0+$/, ''));
+  if ($('q').value !== 'best') p.set('q', $('q').value);
+  if ($('fps').value !== '25') p.set('fps', $('fps').value);
+  history.replaceState(null, '', '?' + p);
+}
+const job = () => ({ id: videoId, start: A, end: B, fmt: $('q').value, exact: true });
 function command(j) {
-  const seg = j.start != null || j.end != null, r = `${j.start ?? 0}-${j.end ?? 'inf'}`;
-  return ['yt-dlp -f "bv*+ba/b" --merge-output-format mp4',
-    seg ? `--download-sections "*${r}" --force-keyframes-at-cuts` : '',
+  const f = j.fmt === 'audio' ? '-x --audio-format mp3'
+          : j.fmt === 'best' ? '-f "bv*+ba/b" --merge-output-format mp4'
+          : `-f "bv*[height<=${j.fmt}]+ba/b[height<=${j.fmt}]" --merge-output-format mp4`;
+  const r3 = x => +x.toFixed(3);
+  const seg = j.start != null || j.end != null, r = `${r3(j.start ?? 0)}-${j.end != null ? r3(j.end) : 'inf'}`;
+  return ['yt-dlp', f, seg ? `--download-sections "*${r}" --force-keyframes-at-cuts` : '',
     `-o "%(title)s [%(id)s]${seg ? ' ' + r.replace('inf', 'end') : ''}.%(ext)s"`,
     `https://www.youtube.com/watch?v=${j.id}`].filter(Boolean).join(' ');
 }
-function update() {
-  const a = inT(), b = outT();
-  $('what').textContent = !videoId ? '' : b != null ? `segment ${fmt(a ?? 0)}–${fmt(b)} (${fmt(Math.max(0, b - (a ?? 0)))})` : a != null ? `from ${fmt(a)} to end` : 'whole video';
-  $('cmd').value = videoId ? command(job()) : '';
-}
+async function copyCmd() { if (!videoId) return; await navigator.clipboard.writeText(command(job())); log('yt-dlp command copied'); }
+const log = s => $('log').textContent = s;
+$('q').onchange = save;
 
 let helperUp = false;
 async function ping() {
   try { helperUp = (await fetch(HELPER + '/ping', { cache: 'no-store' })).ok; } catch (e) { helperUp = false; }
   $('dot').classList.toggle('on', helperUp);
-  $('helperState').textContent = helperUp ? 'helper on' : 'helper off';
-  $('dl').textContent = helperUp ? 'Download' : 'Copy command';
+  $('dot').title = helperUp ? 'Download helper running' : 'Download helper not running — Download copies the yt-dlp command';
 }
 ping(); setInterval(ping, 5000);
 
 $('dl').onclick = async () => {
   if (!videoId) return;
-  if (!helperUp) { await navigator.clipboard.writeText($('cmd').value); $('log').textContent = 'Command copied – helper not running (python ytseg.py)'; return; }
-  $('log').textContent = 'starting…'; $('prog').style.width = '0';
+  if (!helperUp) { await copyCmd(); log('helper off — yt-dlp command copied'); return; }
+  log('starting…'); $('prog').style.width = '0';
   const { job: jid, error } = await (await fetch(HELPER + '/download', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(job()) })).json();
-  if (error) { $('log').textContent = error; return; }
+  if (error) return log(error);
   const poll = setInterval(async () => {
-    const st = await (await fetch(`${HELPER}/status?job=${jid}`, { cache: 'no-store' })).json();
-    $('prog').style.width = (st.percent || 0) + '%';
-    $('log').textContent = st.log.slice(-4).join('\n');
-    if (st.done) {
-      clearInterval(poll); $('prog').style.width = st.ok ? '100%' : '0';
-      $('log').textContent = st.ok ? '✔ saved to ' + st.dir : st.log.slice(-4).join('\n') + '\n✘ failed';
-      if (st.ok) fetch(HELPER + '/open');
+    const s = await (await fetch(`${HELPER}/status?job=${jid}`, { cache: 'no-store' })).json();
+    $('prog').style.width = (s.percent || 0) + '%';
+    log(s.log.slice(-1)[0] || '');
+    if (s.done) {
+      clearInterval(poll);
+      $('prog').style.width = s.ok ? '100%' : '0';
+      log(s.ok ? '✔ saved to ' + s.dir : '✘ ' + (s.log.slice(-1)[0] || 'failed'));
+      if (s.ok) { fetch(HELPER + '/open'); setTimeout(() => $('prog').style.width = '0', 2500); }
     }
-  }, 700);
+  }, 600);
 };
 
-// boot: ?v=ID, #ID, or #<full youtube url>
+// ---------- boot ----------
 const qs = new URLSearchParams(location.search);
+if (qs.get('q')) $('q').value = qs.get('q');
+if (qs.get('fps')) $('fps').value = qs.get('fps');
+A = qs.get('in') != null ? +qs.get('in') : null;
+B = qs.get('out') != null ? +qs.get('out') : null;
+syncFields();
 const boot = parseId(qs.get('v') || decodeURIComponent(location.hash.slice(1)));
-$('tIn').value = qs.get('in') || ''; $('tOut').value = qs.get('out') || '';
-if (boot) { $('url').value = 'https://www.youtube.com/watch?v=' + boot; setVideo(boot); }
-window.addEventListener('pageshow', update); // restore after Back
+if (boot) { $('url').value = 'https://www.youtube.com/watch?v=' + boot; load(boot, A || 0); }
+render();
 </script>
 </body>
 </html>
