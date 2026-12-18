@@ -124,7 +124,7 @@ async function load(id, start = 0) {
   document.querySelectorAll('.video iframe').forEach(f => f.remove());
   videoId = id; view = [0, 1];
   $('empty').hidden = true; $('shield').hidden = false;
-  save();
+  save(); syncFields();
   $('title').textContent = '';
   fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${id}`).then(r => r.json())
     .then(j => { if (j.title && videoId === id) { $('title').textContent = j.title; document.title = j.title + ' · yt'; } }).catch(() => {});
@@ -133,8 +133,7 @@ async function load(id, start = 0) {
   if (helperUp) {
     setMode('resolving stream…', '');
     try {
-      const q = $('q').value, h = /^\d+$/.test(q) ? q : '';
-      const r = await fetch(`${HELPER}/resolve?id=${id}&h=${h}`);
+      const r = await fetch(`${HELPER}/resolve?id=${id}&h=1080`);
       const info = await r.json();
       if (!r.ok || !info.video) throw new Error(info.error || 'resolve failed');
       if (seq !== loadSeq) return;
@@ -271,7 +270,7 @@ function syncFields() {
   const a = A ?? 0, b = B ?? dur();
   const seg = A != null || B != null;
   $('segLen').textContent = seg ? '⟷ ' + tc(Math.max(0, b - a)) : 'whole video';
-  $('dl').textContent = seg ? 'Download segment' : 'Download video';
+  $('share').value = shareUrl();
 }
 function commitField(which) {
   const el = which === 'in' ? $('tIn') : $('tOut'), t = parseT(el.value);
@@ -301,11 +300,9 @@ $('setIn').onclick = markIn; $('setOut').onclick = markOut; $('clear').onclick =
 $('fps').onchange = () => { syncFields(); drawRuler(); save(); };
 $('shield').onclick = toggle;
 $('shield').ondblclick = () => $('fs').click();
-$('q').onchange = () => { save(); if (engine?.kind === 'native') { const t = now(), p = engine.playing(); load(videoId, t).then(() => { if (!p) pause(); }); } };
 function flash(s) { const f = $('flash'); f.textContent = s; f.classList.add('show'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('show'))); }
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('dlhelp').hidden) { $('dlhelp').hidden = true; return; }
   if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey || !engine) return;
   const k = e.key.toLowerCase(), S = e.shiftKey;
   const map = {
@@ -316,7 +313,7 @@ document.addEventListener('keydown', e => {
     x: clearIO, r: () => $('loop').click(), m: () => $('mute').click(), f: () => $('fs').click(),
     z: () => (A != null || B != null) ? zoomTo(A ?? 0, B ?? dur()) : fit(),
     home: () => seek(0), end: () => seek(dur() - 0.05),
-    d: () => S && copyCmd(),
+    c: copyLink,
   };
   if (map[k]) { e.preventDefault(); map[k](); }
 });
@@ -337,65 +334,36 @@ function save() {
   const p = new URLSearchParams({ v: videoId });
   if (A != null) p.set('in', A.toFixed(3).replace(/\.?0+$/, ''));
   if (B != null) p.set('out', B.toFixed(3).replace(/\.?0+$/, ''));
-  if ($('q').value !== 'best') p.set('q', $('q').value);
   if ($('fps').value !== '25') p.set('fps', $('fps').value);
   history.replaceState(null, '', '?' + p);
-}
-const job = () => ({ id: videoId, start: A, end: B, fmt: $('q').value, exact: true });
-function command(j) {
-  const f = j.fmt === 'audio' ? '-x --audio-format mp3'
-          : j.fmt === 'best' ? '-f "bv*+ba/b" --merge-output-format mp4'
-          : `-f "bv*[height<=${j.fmt}]+ba/b[height<=${j.fmt}]" --merge-output-format mp4`;
-  const r3 = x => +x.toFixed(3);
-  const seg = j.start != null || j.end != null, r = `${r3(j.start ?? 0)}-${j.end != null ? r3(j.end) : 'inf'}`;
-  return ['yt-dlp', f, seg ? `--download-sections "*${r}" --force-keyframes-at-cuts` : '',
-    `-o "%(title)s [%(id)s]${seg ? ' ' + r.replace('inf', 'end') : ''}.%(ext)s"`,
-    `https://www.youtube.com/watch?v=${j.id}`].filter(Boolean).join(' ');
 }
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; }
   catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; }
 }
-async function copyCmd() { if (!videoId) return; log(await copyText(command(job())) ? 'yt-dlp command copied' : 'copy failed'); }
-function showHelp() { $('dlCmd').textContent = command(job()); $('dlhelp').hidden = false; }
-$('dlClose').onclick = () => $('dlhelp').hidden = true;
-$('dlhelp').onclick = e => { if (e.target.id === 'dlhelp') $('dlhelp').hidden = true; };
-document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { b.textContent = await copyText($(b.dataset.copy).textContent) ? 'Copied ✓' : 'Select & copy'; setTimeout(() => b.textContent = 'Copy', 1500); });
-function log(s) { $('log').textContent = s; }
+function log(s) { $('log').textContent = s; clearTimeout(log.t); log.t = setTimeout(() => $('log').textContent = '', 2500); }
+// YouTube only takes whole seconds; embed URLs are the only YouTube links that carry an end point
+function shareUrl() {
+  if (!videoId) return '';
+  if (A == null && B == null) return `https://www.youtube.com/watch?v=${videoId}`;
+  const p = new URLSearchParams();
+  if (A != null) p.set('start', Math.floor(A));
+  if (B != null) p.set('end', Math.ceil(B));
+  return `https://www.youtube.com/embed/${videoId}?${p}`;
+}
+async function copyLink() { if (!videoId) return; $('copyLink').textContent = await copyText(shareUrl()) ? 'COPIED' : 'FAILED'; setTimeout(() => $('copyLink').textContent = 'COPY', 1200); }
+$('copyLink').onclick = copyLink;
+$('share').onclick = () => $('share').select();
 
 async function ping() {
   const was = helperUp;
   try { helperUp = (await fetch(HELPER + '/ping', { cache: 'no-store' })).ok; } catch (e) { helperUp = false; }
-  $('dot').classList.toggle('on', helperUp);
-  $('dot').title = helperUp ? 'Helper running: native ad-free playback + downloads' : 'Helper not running (python ytseg.py) — frame playback, Download copies the yt-dlp command';
-  if (helperUp && !was && engine?.kind === 'frame') { load(videoId, now()); }   // upgrade when helper appears
+  if (helperUp && !was && engine?.kind === 'frame') load(videoId, now());
 }
 ping(); setInterval(ping, 5000);
 
-$('dl').onclick = async () => {
-  if (!videoId) return;
-  await ping();
-  if (!helperUp) return showHelp();
-  log('starting…'); $('prog').style.width = '0';
-  let jid, error;
-  try { ({ job: jid, error } = await (await fetch(HELPER + '/download', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(job()) })).json()); } catch (e) { return log('✘ helper unreachable: ' + e.message); }
-  if (error) return log('✘ ' + error);
-  const poll = setInterval(async () => {
-    const s = await (await fetch(`${HELPER}/status?job=${jid}`, { cache: 'no-store' })).json();
-    $('prog').style.width = (s.percent || 0) + '%';
-    log(s.log.slice(-1)[0] || '');
-    if (s.done) {
-      clearInterval(poll);
-      $('prog').style.width = s.ok ? '100%' : '0';
-      log(s.ok ? '✔ saved to ' + s.dir : '✘ ' + (s.log.slice(-1)[0] || 'failed'));
-      if (s.ok) { fetch(HELPER + '/open'); setTimeout(() => $('prog').style.width = '0', 2500); }
-    }
-  }, 600);
-};
-
 // ---------- boot ----------
 const qs = new URLSearchParams(location.search);
-if (qs.get('q')) $('q').value = qs.get('q');
 if (qs.get('fps')) $('fps').value = qs.get('fps');
 A = qs.get('in') != null ? +qs.get('in') : null;
 B = qs.get('out') != null ? +qs.get('out') : null;

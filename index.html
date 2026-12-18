@@ -95,6 +95,9 @@
   .tcfield { padding-right:calc(var(--u)*.3); }
   .set { background:var(--fg); color:var(--bg); border:0; border-radius:3px; font:700 calc(var(--u)*.68)/1 var(--tc); letter-spacing:.06em; padding:calc(var(--u)*.32) calc(var(--u)*.45); cursor:pointer; }
   .set:hover { background:#fff; } .set:active { background:var(--acc); color:#fff; }
+  .linkfield { flex:0 1 34em; min-width:16em; }
+  .linkfield input { flex:1; width:auto; color:var(--dim); }
+  a.btn { text-decoration:none; color:var(--fg); white-space:nowrap; }
   #segLen { color:var(--dim); min-width:7em; text-align:center; }
 
   /* ---------- export ---------- */
@@ -184,38 +187,15 @@
     <button class="btn" id="clear" title="Clear in/out (X)">✕</button>
     <span class="grow"></span>
     <span id="log"></span>
-    <span class="dot" id="dot" title="Local download helper"></span>
-    <select class="sel" id="q" title="Download quality">
-      <option value="best">Best (up to 8K)</option>
-      <option value="2160">2160p</option>
-      <option value="1440">1440p</option>
-      <option value="1080">1080p</option>
-      <option value="720">720p</option>
-      <option value="audio">Audio (mp3)</option>
-    </select>
-    <button class="btn" id="dl" title="Download the in→out range (Shift+D copies the yt-dlp command)">Download video</button>
-    <div id="prog"></div>
+    <div class="tcfield linkfield"><span class="lbl">Link</span><input id="share" class="tc" readonly spellcheck="false"><button class="set" id="copyLink" title="Copy link">COPY</button></div>
+    <a class="btn" id="ytk" href="https://youtubetoolkit.com/" target="_blank" rel="noopener">youtubetoolkit.com ↗</a>
   </div>
 
   <div class="keys">
-    <kbd>Space</kbd>/<kbd>K</kbd> play · <kbd>J</kbd><kbd>L</kbd> ∓1 s · <kbd>←</kbd><kbd>→</kbd> frame (<kbd>Shift</kbd> 1 s) · <kbd>I</kbd><kbd>O</kbd> mark · <kbd>Shift</kbd>+<kbd>I</kbd>/<kbd>O</kbd> go to · <kbd>X</kbd> clear · <kbd>R</kbd> loop · <kbd>M</kbd> mute · <kbd>F</kbd> fullscreen · <kbd>Z</kbd> zoom to range · <kbd>Shift</kbd>+<kbd>D</kbd> copy yt-dlp command
+    <kbd>Space</kbd>/<kbd>K</kbd> play · <kbd>J</kbd><kbd>L</kbd> ∓1 s · <kbd>←</kbd><kbd>→</kbd> frame (<kbd>Shift</kbd> 1 s) · <kbd>I</kbd><kbd>O</kbd> mark · <kbd>Shift</kbd>+<kbd>I</kbd>/<kbd>O</kbd> go to · <kbd>X</kbd> clear · <kbd>R</kbd> loop · <kbd>M</kbd> mute · <kbd>F</kbd> fullscreen · <kbd>Z</kbd> zoom to range · <kbd>C</kbd> copy link
   </div>
 </div>
 
-<div id="dlhelp" hidden>
-  <div class="card">
-    <button class="btn x" id="dlClose">✕</button>
-    <h3>Downloads run on your computer</h3>
-    <p class="dim">A web page can't pull video from YouTube itself. Start the small helper once and this button downloads directly:</p>
-    <pre class="code" id="helperCmd">curl -O https://raw.githubusercontent.com/Mixil74/yt/main/ytseg.py
-pip install -U yt-dlp
-python ytseg.py</pre>
-    <div class="row"><button class="btn" data-copy="helperCmd">Copy</button><span class="dim">needs Python + ffmpeg · the green dot means it's running</span></div>
-    <p class="dim" style="margin-top:1.2em">Or run this yt-dlp command yourself:</p>
-    <pre class="code" id="dlCmd"></pre>
-    <div class="row"><button class="btn" data-copy="dlCmd">Copy</button></div>
-  </div>
-</div>
-<script src="player.js?v=6"></script>
+<script src="player.js?v=7"></script>
 </body>
 </html>
