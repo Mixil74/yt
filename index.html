@@ -92,6 +92,9 @@
   .tcfield:focus-within { border-color:var(--acc); }
   .tcfield .lbl { color:var(--acc); font-weight:700; }
   .tcfield input { width:8.6em; background:none; border:0; outline:none; padding:0 calc(var(--u)*.5); font-family:var(--tc); font-variant-numeric:tabular-nums; user-select:text; }
+  .tcfield { padding-right:calc(var(--u)*.3); }
+  .set { background:var(--fg); color:var(--bg); border:0; border-radius:3px; font:700 calc(var(--u)*.68)/1 var(--tc); letter-spacing:.06em; padding:calc(var(--u)*.32) calc(var(--u)*.45); cursor:pointer; }
+  .set:hover { background:#fff; } .set:active { background:var(--acc); color:#fff; }
   #segLen { color:var(--dim); min-width:7em; text-align:center; }
 
   /* ---------- export ---------- */
@@ -103,6 +106,11 @@
   #log { color:var(--dim); font:calc(var(--u)*.78) var(--tc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:40em; user-select:text; }
   .keys { color:var(--faint); font-size:calc(var(--u)*.75); }
   kbd { font:inherit; border:1px solid var(--line2); border-bottom-width:2px; border-radius:3px; padding:0 .3em; color:var(--dim); }
+  #dlhelp { position:fixed; inset:0; background:rgba(0,0,0,.6); display:grid; place-items:center; z-index:50; backdrop-filter:blur(4px); }
+  #dlhelp .card { position:relative; width:min(90vw, 44em); background:var(--bg2); border:1px solid var(--line2); border-radius:calc(var(--u)*.6); padding:calc(var(--u)*1.4) calc(var(--u)*1.6); box-shadow:0 30px 80px rgba(0,0,0,.6); }
+  #dlhelp h3 { margin:0 0 .4em; font-size:calc(var(--u)*1.2); }
+  #dlhelp .x { position:absolute; right:calc(var(--u)*.8); top:calc(var(--u)*.8); }
+  .code { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:.8em 1em; font:calc(var(--u)*.82)/1.5 var(--tc); white-space:pre-wrap; word-break:break-all; user-select:text; margin:.6em 0; }
   @media (max-width: 900px) { .keys, #title { display:none; } .row { flex-wrap:wrap; } }
 </style>
 </head>
@@ -170,11 +178,9 @@
 
   <!-- in / out / export -->
   <div class="row" style="position:relative">
-    <div class="tcfield"><span class="lbl">In</span><input id="tIn" class="tc" placeholder="--:--:--:--" spellcheck="false"></div>
-    <button class="btn" id="setIn" title="Set in at playhead (I)">Mark <kbd>I</kbd></button>
+    <div class="tcfield"><span class="lbl">In</span><input id="tIn" class="tc" placeholder="--:--:--:--" spellcheck="false"><button class="set" id="setIn" title="Set in at playhead (I)">SET</button></div>
     <span id="segLen" class="tc">whole video</span>
-    <button class="btn" id="setOut" title="Set out at playhead (O)">Mark <kbd>O</kbd></button>
-    <div class="tcfield"><span class="lbl">Out</span><input id="tOut" class="tc" placeholder="--:--:--:--" spellcheck="false"></div>
+    <div class="tcfield"><span class="lbl">Out</span><input id="tOut" class="tc" placeholder="--:--:--:--" spellcheck="false"><button class="set" id="setOut" title="Set out at playhead (O)">SET</button></div>
     <button class="btn" id="clear" title="Clear in/out (X)">✕</button>
     <span class="grow"></span>
     <span id="log"></span>
@@ -187,7 +193,7 @@
       <option value="720">720p</option>
       <option value="audio">Audio (mp3)</option>
     </select>
-    <button class="btn" id="dl" title="Download the in→out range (Shift+D copies the yt-dlp command)">Download</button>
+    <button class="btn" id="dl" title="Download the in→out range (Shift+D copies the yt-dlp command)">Download video</button>
     <div id="prog"></div>
   </div>
 
@@ -196,6 +202,20 @@
   </div>
 </div>
 
-<script src="player.js?v=4"></script>
+<div id="dlhelp" hidden>
+  <div class="card">
+    <button class="btn x" id="dlClose">✕</button>
+    <h3>Downloads run on your computer</h3>
+    <p class="dim">A web page can't pull video from YouTube itself. Start the small helper once and this button downloads directly:</p>
+    <pre class="code" id="helperCmd">curl -O https://raw.githubusercontent.com/Mixil74/yt/main/ytseg.py
+pip install -U yt-dlp
+python ytseg.py</pre>
+    <div class="row"><button class="btn" data-copy="helperCmd">Copy</button><span class="dim">needs Python + ffmpeg · the green dot means it's running</span></div>
+    <p class="dim" style="margin-top:1.2em">Or run this yt-dlp command yourself:</p>
+    <pre class="code" id="dlCmd"></pre>
+    <div class="row"><button class="btn" data-copy="dlCmd">Copy</button></div>
+  </div>
+</div>
+<script src="player.js?v=5"></script>
 </body>
 </html>

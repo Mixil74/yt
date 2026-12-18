@@ -266,7 +266,9 @@ function syncFields() {
   if (document.activeElement !== $('tIn')) $('tIn').value = A != null ? tc(A) : '';
   if (document.activeElement !== $('tOut')) $('tOut').value = B != null ? tc(B) : '';
   const a = A ?? 0, b = B ?? dur();
-  $('segLen').textContent = A == null && B == null ? 'whole video' : '⟷ ' + tc(Math.max(0, b - a));
+  const seg = A != null || B != null;
+  $('segLen').textContent = seg ? '⟷ ' + tc(Math.max(0, b - a)) : 'whole video';
+  $('dl').textContent = seg ? 'Download segment' : 'Download video';
 }
 function commitField(which) {
   const el = which === 'in' ? $('tIn') : $('tOut'), t = parseT(el.value);
@@ -300,6 +302,7 @@ $('q').onchange = () => { save(); if (engine?.kind === 'native') { const t = now
 function flash(s) { const f = $('flash'); f.textContent = s; f.classList.add('show'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('show'))); }
 
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('dlhelp').hidden) { $('dlhelp').hidden = true; return; }
   if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey || !engine) return;
   const k = e.key.toLowerCase(), S = e.shiftKey;
   const map = {
@@ -346,7 +349,15 @@ function command(j) {
     `-o "%(title)s [%(id)s]${seg ? ' ' + r.replace('inf', 'end') : ''}.%(ext)s"`,
     `https://www.youtube.com/watch?v=${j.id}`].filter(Boolean).join(' ');
 }
-async function copyCmd() { if (!videoId) return; await navigator.clipboard.writeText(command(job())); log('yt-dlp command copied'); }
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; }
+}
+async function copyCmd() { if (!videoId) return; log(await copyText(command(job())) ? 'yt-dlp command copied' : 'copy failed'); }
+function showHelp() { $('dlCmd').textContent = command(job()); $('dlhelp').hidden = false; }
+$('dlClose').onclick = () => $('dlhelp').hidden = true;
+$('dlhelp').onclick = e => { if (e.target.id === 'dlhelp') $('dlhelp').hidden = true; };
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { b.textContent = await copyText($(b.dataset.copy).textContent) ? 'Copied ✓' : 'Select & copy'; setTimeout(() => b.textContent = 'Copy', 1500); });
 function log(s) { $('log').textContent = s; }
 
 async function ping() {
@@ -360,10 +371,12 @@ ping(); setInterval(ping, 5000);
 
 $('dl').onclick = async () => {
   if (!videoId) return;
-  if (!helperUp) { await copyCmd(); log('helper off — yt-dlp command copied'); return; }
+  await ping();
+  if (!helperUp) return showHelp();
   log('starting…'); $('prog').style.width = '0';
-  const { job: jid, error } = await (await fetch(HELPER + '/download', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(job()) })).json();
-  if (error) return log(error);
+  let jid, error;
+  try { ({ job: jid, error } = await (await fetch(HELPER + '/download', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(job()) })).json()); } catch (e) { return log('✘ helper unreachable: ' + e.message); }
+  if (error) return log('✘ ' + error);
   const poll = setInterval(async () => {
     const s = await (await fetch(`${HELPER}/status?job=${jid}`, { cache: 'no-store' })).json();
     $('prog').style.width = (s.percent || 0) + '%';
